@@ -23,12 +23,27 @@ jobs:
         with:
           gradle-version: '9.6.0'
 
+      - name: Find the project
+        id: project
+        run: |
+          for z in *.zip; do
+            if [ -f "$z" ]; then unzip -o "$z" -d unzipped; fi
+          done
+          file=$(find . -name settings.gradle | head -n 1)
+          if [ -z "$file" ]; then
+            echo "No settings.gradle found. Files in the repo:"
+            find . -type f -not -path './.git/*'
+            exit 1
+          fi
+          echo "dir=$(dirname "$file")" >> "$GITHUB_OUTPUT"
+
       - name: Build the mod
         run: gradle build --stacktrace
+        working-directory: ${{ steps.project.outputs.dir }}
 
       - name: Upload the jar
         uses: actions/upload-artifact@v6
         with:
           name: lobbymod-jar
-          path: build/libs/*.jar
+          path: ${{ steps.project.outputs.dir }}/build/libs/*.jar
           if-no-files-found: error
