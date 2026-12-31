@@ -19,34 +19,36 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Prepare mod project
+      - name: Prepare project
         run: |
           mkdir -p work
 
-          if [ -f settings.gradle ] || [ -f settings.gradle.kts ]; then
-            cp -r . work/
-          else
-            ZIP=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
-            if [ -z "$ZIP" ]; then
-              echo "No Gradle project or ZIP found!"
-              exit 1
-            fi
+          ZIP=$(find . -maxdepth 3 -name "*.zip" | head -n 1)
+
+          if [ -n "$ZIP" ]; then
             unzip -o "$ZIP" -d work
+          else
+            cp -r . work/
           fi
 
       - name: Find Gradle project
         run: |
-          FILE=$(find work -name gradlew -type f | head -n 1)
+          FILE=$(find work -name build.gradle -o -name build.gradle.kts | head -n 1)
+
           if [ -z "$FILE" ]; then
-            echo "Gradle wrapper not found!"
+            echo "No build.gradle found!"
             exit 1
           fi
-          chmod +x "$FILE"
+
           echo "PROJECT_DIR=$(dirname "$FILE")" >> "$GITHUB_ENV"
 
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Build mod
-        working-directory: .
-        run: cd "$PROJECT_DIR" && ./gradlew build --no-daemon
+        run: |
+          cd "$PROJECT_DIR"
+          gradle build --no-daemon
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
